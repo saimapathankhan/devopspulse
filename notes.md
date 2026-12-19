@@ -52,6 +52,10 @@
 - Screenshots: permission popup, package.json diff, Explorer folder structure
 
 
+- Problem: Code0 ka npm install fail hua (root package.json nahi tha, plan ke allowed commands ke bahar). Maine khud server/ aur client/ mein npm install chalaya.
+- Verified: node server.js chalaya, "Server listening on port 5000" aaya.
+- Commit: Code0 ne commit roka tha kyunki uski check fail hui thi. Install aur server test khud karne ke baad maine "Commit anyway" dabaya.
+
 
 
 ### Task 3: (Auth / Services)
@@ -69,6 +73,3 @@
 (fill after tests are written)
 
 
-- Problem: Code0 ka npm install fail hua (root package.json nahi tha, plan ke allowed commands ke bahar). Maine khud server/ aur client/ mein npm install chalaya.
-- Verified: node server.js chalaya, "Server listening on port 5000" aaya.
-- Commit: Code0 ne commit roka tha kyunki uski check fail hui thi. Install aur server test khud karne ke baad maine "Commit anyway" dabaya.
