@@ -1,5 +1,9 @@
 // DevOpsPulse server entry point.
 // Express with MongoDB: auth routes, role-based access, services CRUD, error handling.
+require('dotenv').config();
+
+// Use Google DNS so the Atlas (mongodb+srv) SRV lookup works on networks that block it.
+require('node:dns').setServers(['8.8.8.8', '8.8.4.4']);
 
 const express = require('express');
 const cors = require('cors');
