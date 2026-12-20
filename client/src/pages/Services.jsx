@@ -4,7 +4,7 @@ import { api } from '../api';
 
 export default function Services() {
   const { user } = useAuth();
-  const isAdmin = user && user.role === 'admin';
+  const isAdmin = !!user && String(user.role).toLowerCase() === 'admin';
 
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -43,7 +43,7 @@ export default function Register() {
           Password
           <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
         </label>
-        <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Register'}</button>
+        <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Register'}</button>
       </form>
       <p className="auth-switch">
         Already have an account? <Link to="/login">Login</Link>

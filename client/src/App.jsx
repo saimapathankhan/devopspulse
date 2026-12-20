@@ -19,7 +19,8 @@ function Navbar() {
       {user && (
         <div className="topbar-right">
           <span className="who">{user.username || user.email}</span>
-          <button onClick={logout}>Logout</button>
+          <span className="role-badge">{user.role}</span>
+          <button className="btn-logout" onClick={logout}>Logout</button>
         </div>
       )}
     </nav>
