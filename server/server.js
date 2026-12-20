@@ -1,5 +1,5 @@
 // DevOpsPulse server entry point.
-// JWT Authentication phase: Express with MongoDB, auth routes, error handling.
+// Express with MongoDB: auth routes, role-based access, services CRUD, error handling.
 
 const express = require('express');
 const cors = require('cors');
@@ -26,7 +26,10 @@ app.get('/api/admin/ping', authenticate, authorize('admin'), (_req, res) => {
   res.json({ ok: true });
 });
 
-// Centralized error handling
+// Services routes
+app.use('/api/services', require('./routes/services'));
+
+// Centralized error handling (must stay last)
 app.use(errorHandler);
 
 async function start() {
