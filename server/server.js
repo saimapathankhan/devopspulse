@@ -5,6 +5,8 @@ const express = require('express');
 const cors = require('cors');
 const { connectDB } = require('./config/db');
 const errorHandler = require('./middleware/errorHandler').errorHandler;
+const { authenticate } = require('./middleware/auth');
+const { authorize } = require('./middleware/role');
 
 const app = express();
 
@@ -18,6 +20,11 @@ app.get('/health', (_req, res) => {
 
 // Auth routes
 app.use('/api/auth', require('./routes/auth'));
+
+// Admin-only route (used to verify role-based access)
+app.get('/api/admin/ping', authenticate, authorize('admin'), (_req, res) => {
+  res.json({ ok: true });
+});
 
 // Centralized error handling
 app.use(errorHandler);

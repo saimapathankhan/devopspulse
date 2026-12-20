@@ -13,7 +13,8 @@ function signToken(user) {
 
 exports.register = async (req, res, next) => {
   try {
-    const { username, email, password, role } = req.body;
+    // Role is never taken from the request: self-registration always creates a developer.
+    const { username, email, password } = req.body;
 
     const existing = await User.findOne({
       $or: [{ email }, { username }],
@@ -26,7 +27,7 @@ exports.register = async (req, res, next) => {
       username,
       email,
       password,
-      role: role === 'admin' ? 'admin' : 'developer',
+      role: 'developer',
     });
 
     const token = signToken(user);

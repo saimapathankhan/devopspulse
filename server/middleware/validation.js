@@ -23,10 +23,6 @@ exports.registerValidation = [
   body('password')
     .isLength({ min: 6 })
     .withMessage('Password must be at least 6 characters'),
-  body('role')
-    .optional()
-    .isIn(['admin', 'developer'])
-    .withMessage('Role must be admin or developer'),
   handleValidation,
 ];
 
