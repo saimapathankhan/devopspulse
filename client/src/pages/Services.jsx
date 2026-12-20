@@ -2,6 +2,19 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
 
+function statusLabel(s) {
+  if (s === 'up') return 'Healthy';
+  if (s === 'down') return 'Down';
+  return 'Unknown';
+}
+
+function lastCheck(s) {
+  const ts = s.lastCheckedAt || s.updatedAt;
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return isNaN(d) ? '—' : d.toLocaleTimeString();
+}
+
 export default function Services() {
   const { user } = useAuth();
   const isAdmin = !!user && String(user.role).toLowerCase() === 'admin';
@@ -9,20 +22,20 @@ export default function Services() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [actionError, setActionError] = useState({}); // per-row errors keyed by service _id
+  const [actionError, setActionError] = useState({});
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState(null); // service _id when editing, null when adding
+  const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [environment, setEnvironment] = useState('dev');
 
-  // Separate flags so "Add" (editingId=null) still opens the form.
   const [saving, setSaving] = useState(false);
   const [checkingId, setCheckingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
-
-  const colCount = isAdmin ? 7 : 6;
 
   useEffect(() => {
     fetchServices();
@@ -34,9 +47,7 @@ export default function Services() {
     setError('');
     try {
       const data = await api('/api/services');
-      // Server list endpoint sends { services: [...] }.
-      const list = Array.isArray(data) ? data : (data.services || []);
-      setServices(list);
+      setServices(Array.isArray(data) ? data : (data.services || []));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -94,7 +105,6 @@ export default function Services() {
     try {
       const data = await api(`/api/services/${service._id}/check`, { method: 'POST' });
       const updated = data && data.service ? data.service : service;
-      // Update just this row's status and response time in place.
       setServices(prev => prev.map(s => (s._id === updated._id ? updated : s)));
     } catch (err) {
       setActionError(prev => ({ ...prev, [service._id]: err.message }));
@@ -117,119 +127,185 @@ export default function Services() {
     }
   }
 
-  function badgeClass(s) {
-    switch (s.status) {
-      case 'up': return 'badge badge-up';
-      case 'down': return 'badge badge-down';
-      default: return 'badge badge-unknown';
-    }
-  }
+  const badgeClass = s =>
+    `badge badge-${s.status === 'up' || s.status === 'down' ? s.status : 'unknown'}`;
+
+  const up = services.filter(s => s.status === 'up').length;
+  const downList = services.filter(s => s.status === 'down');
+
+  const visible = services.filter(s => {
+    const q = search.trim().toLowerCase();
+    const matchSearch = !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q);
+    const matchStatus = statusFilter === 'all' || s.status === statusFilter;
+    return matchSearch && matchStatus;
+  });
 
   return (
     <div className="page">
-      <div className="header">
-        <h1>Services</h1>
-        <button className="btn btn-primary" onClick={openAddForm}>
-          Add Service
-        </button>
+      <div className="page-head">
+        <div>
+          <span className="eyebrow">Operations / Services</span>
+          <h1>Services</h1>
+          <p>Manage monitored endpoints and review their latest health checks.</p>
+        </div>
+        <div className="head-actions">
+          <button className="btn-primary" onClick={openAddForm}>+ Add service</button>
+        </div>
       </div>
+
       {error && <p className="error">{error}</p>}
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Name</th><th>URL</th><th>Environment</th><th>Status</th><th>Response Time</th><th>Action</th>
-            {isAdmin && <th>Delete</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {loading
-            ? <tr><td colSpan={colCount}>Loading…</td></tr>
-            : services.length === 0
-            ? <tr><td colSpan={colCount}>No services yet.</td></tr>
-            : services.map(s => (
-                <tr key={s._id}>
-                  <td>{s.name}</td>
-                  <td>{s.url}</td>
-                  <td>{s.environment}</td>
-                  <td><span className={badgeClass(s)}>{s.status}</span></td>
-                  <td>{s.responseTimeMs != null ? `${s.responseTimeMs} ms` : '—'}</td>
-                  <td>
-                    <button
-                      className="btn btn-check"
-                      onClick={() => checkService(s)}
-                      disabled={checkingId === s._id}
-                    >
-                      {checkingId === s._id ? 'Checking…' : 'Check now'}
-                    </button>
-                    <button
-                      className="btn btn-outline"
-                      onClick={() => openEditForm(s)}
-                      style={{ marginLeft: '.25rem' }}
-                    >
-                      Edit
-                    </button>
-                    {actionError[s._id] && (
-                      <span className="error" style={{ display: 'block', marginTop: '.25rem' }}>
-                        {actionError[s._id]}
-                      </span>
-                    )}
-                  </td>
-                  {isAdmin && (
+      <div className="stat-grid three">
+        <div className="card stat-card">
+          <div className="eyebrow">Monitored services</div>
+          <div className="stat-value">{services.length}</div>
+          <div className="stat-sub">All environments</div>
+        </div>
+        <div className="card stat-card">
+          <div className="eyebrow">Healthy</div>
+          <div className="stat-value">{up}</div>
+          <div className="stat-sub">Latest check succeeded</div>
+        </div>
+        <div className="card stat-card">
+          <div className="eyebrow">Down</div>
+          <div className="stat-value">{downList.length}</div>
+          <div className={`stat-sub ${downList.length ? 'bad' : ''}`}>
+            {downList.length ? downList.map(s => s.name).join(', ') : 'No failing services'}
+          </div>
+        </div>
+      </div>
+
+      <div className="card table-card">
+        <div className="card-head">
+          <div>
+            <h3>Monitored endpoints</h3>
+            <div className="card-sub">{visible.length} of {services.length} services shown</div>
+          </div>
+          <div className="toolbar">
+            <input
+              type="text"
+              placeholder="Search services"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">All statuses</option>
+              <option value="up">Healthy</option>
+              <option value="down">Down</option>
+              <option value="unknown">Unknown</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Health check URL</th>
+                <th>Status</th>
+                <th>Response</th>
+                <th>Last check</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6} className="empty">Loading…</td></tr>
+              ) : visible.length === 0 ? (
+                <tr><td colSpan={6} className="empty">No services found.</td></tr>
+              ) : (
+                visible.map(s => (
+                  <tr key={s._id} className={s.status === 'down' ? 'row-down' : ''}>
                     <td>
-                      <button
-                        className="btn btn-danger"
-                        onClick={() => deleteService(s)}
-                        disabled={deletingId === s._id}
-                      >
-                        {deletingId === s._id ? 'Deleting…' : 'Delete'}
-                      </button>
+                      <div className="svc-name">{s.name}</div>
+                      <div className={`svc-env ${s.status === 'down' ? 'bad' : ''}`}>{s.environment}</div>
                     </td>
-                  )}
-                </tr>
-              ))}
-        </tbody>
-      </table>
+                    <td className="url">{s.url}</td>
+                    <td><span className={badgeClass(s)}>{statusLabel(s.status)}</span></td>
+                    <td className="url">{s.responseTimeMs != null ? `${s.responseTimeMs} ms` : '—'}</td>
+                    <td className="url">{lastCheck(s)}</td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          className="btn-check btn-sm"
+                          onClick={() => checkService(s)}
+                          disabled={checkingId === s._id}
+                        >
+                          {checkingId === s._id ? 'Checking…' : 'Check now'}
+                        </button>
+                        <button className="btn-outline btn-sm" onClick={() => openEditForm(s)}>Edit</button>
+                        {isAdmin && (
+                          <button
+                            className="btn-danger btn-sm"
+                            onClick={() => deleteService(s)}
+                            disabled={deletingId === s._id}
+                          >
+                            {deletingId === s._id ? 'Deleting…' : 'Delete'}
+                          </button>
+                        )}
+                      </div>
+                      {actionError[s._id] && <div className="error">{actionError[s._id]}</div>}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="table-foot">Showing {visible.length} of {services.length} services</div>
+      </div>
+
+      <div className="note-card">
+        <div>
+          <b>Health checks</b>
+          <span>Run “Check now” on any service. Each request times out after 5 seconds. Automatic checks are planned.</span>
+        </div>
+        <span className="mono">5s timeout</span>
+      </div>
 
       {showForm && (
-        <div className="form-card">
-          <h2>{editingId ? 'Edit Service' : 'Add Service'}</h2>
-          <form onSubmit={submitService}>
-            <label>
-              Name
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                minLength={2}
-                maxLength={60}
-                required
-              />
-            </label>
-            <label>
-              URL
-              <input
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Environment
-              <select value={environment} onChange={(e) => setEnvironment(e.target.value)}>
-                <option value="dev">dev</option>
-                <option value="staging">staging</option>
-                <option value="prod">prod</option>
-              </select>
-            </label>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Saving…' : editingId ? 'Update' : 'Create'}
-            </button>
-            <button type="button" className="btn btn-outline" onClick={closeForm} disabled={saving}>
-              Cancel
-            </button>
-          </form>
+        <div className="modal-backdrop" onClick={closeForm}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{editingId ? 'Edit service' : 'Add service'}</h2>
+            <form onSubmit={submitService}>
+              <label>
+                Name
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  minLength={2}
+                  maxLength={60}
+                  required
+                />
+              </label>
+              <label>
+                Health check URL
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://example.com/health"
+                  required
+                />
+              </label>
+              <label>
+                Environment
+                <select value={environment} onChange={(e) => setEnvironment(e.target.value)}>
+                  <option value="dev">dev</option>
+                  <option value="staging">staging</option>
+                  <option value="prod">prod</option>
+                </select>
+              </label>
+              <div className="modal-actions">
+                <button type="button" className="btn-outline" onClick={closeForm} disabled={saving}>Cancel</button>
+                <button type="submit" className="btn-primary" disabled={saving}>
+                  {saving ? 'Saving…' : editingId ? 'Update' : 'Create'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
