@@ -37,6 +37,9 @@ app.use('/api/services', require('./routes/services'));
 // Incidents routes
 app.use('/api/incidents', require('./routes/incidents'));
 
+// Analytics routes
+app.use('/api/analytics', require('./routes/analytics'));
+
 // Centralized error handling (must stay last)
 app.use(errorHandler);
 

@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const Service = require('../models/Service');
 const Incident = require('../models/Incident');
+const CheckResult = require('../models/CheckResult');
 const { checkService } = require('../utils/healthCheck');
 
 // Returns the service or sends 400/404 and returns null.
@@ -79,6 +80,7 @@ exports.remove = async (req, res, next) => {
     const service = await findOr404(req.params.id, res);
     if (!service) return;
     await Incident.deleteMany({ service: service._id });
+    await CheckResult.deleteMany({ service: service._id });
     await service.deleteOne();
     res.json({ message: 'Service deleted' });
   } catch (err) {

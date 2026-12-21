@@ -1,6 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts';
 import { api } from '../api';
+
+const LINE_COLORS = ['#16a34a', '#2563eb', '#d97706', '#9333ea', '#0891b2', '#dc2626'];
 
 function statusLabel(s) {
   if (s === 'up') return 'Healthy';
@@ -8,10 +20,21 @@ function statusLabel(s) {
   return 'Unknown';
 }
 
+function uptimeClass(pct) {
+  if (pct >= 99) return 'green';
+  if (pct >= 95) return 'amber';
+  return 'red';
+}
+
 export default function Dashboard() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [hours, setHours] = useState(24);
+  const [summary, setSummary] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [analyticsError, setAnalyticsError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -25,11 +48,37 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Analytics has its own error state so a failure never breaks the rest of the page.
+  const loadAnalytics = useCallback(async () => {
+    try {
+      const [s, h] = await Promise.all([
+        api(`/api/analytics/summary?hours=${hours}`),
+        api(`/api/analytics/history?hours=${hours}`),
+      ]);
+      setSummary(s);
+      setHistory(h);
+      setAnalyticsError('');
+    } catch (err) {
+      setAnalyticsError(err.message);
+    }
+  }, [hours]);
+
   useEffect(() => {
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    loadAnalytics();
+    const t = setInterval(loadAnalytics, 30000);
+    return () => clearInterval(t);
+  }, [loadAnalytics]);
+
+  function refreshAll() {
+    load();
+    loadAnalytics();
+  }
 
   const total = services.length;
   const up = services.filter(s => s.status === 'up').length;
@@ -61,6 +110,24 @@ export default function Dashboard() {
     .sort((a, b) => (b.status === 'down') - (a.status === 'down'))
     .slice(0, 5);
 
+  // Chart helpers: short ranges show clock time, the 7 day range shows the date too.
+  const tickFmt = (iso) => {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return hours > 24
+      ? d.toLocaleDateString([], { day: 'numeric', month: 'short' })
+      : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+  const labelFmt = (iso) => {
+    const d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleString();
+  };
+
+  const chartPoints = history ? history.points : [];
+  const chartServices = history ? history.services : [];
+  const overallPct = summary && summary.overall ? summary.overall.uptimePct : null;
+  const overallChecks = summary && summary.overall ? summary.overall.checks : 0;
+
   if (loading) return <div className="loading">Loading…</div>;
 
   let headline = 'No services yet';
@@ -82,7 +149,7 @@ export default function Dashboard() {
           <p>Monitor service health and response times across your workspace.</p>
         </div>
         <div className="head-actions">
-          <button className="btn-outline" onClick={load}>Refresh</button>
+          <button className="btn-outline" onClick={refreshAll}>Refresh</button>
         </div>
       </div>
 
@@ -170,6 +237,83 @@ export default function Dashboard() {
                   <span className="bar-val">{s.responseTimeMs} ms</span>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="section-head">
+        <div>
+          <h3>Analytics</h3>
+          <div className="card-sub">Built from every automatic and manual health check</div>
+        </div>
+        <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+          <option value={1}>Last hour</option>
+          <option value={24}>Last 24 hours</option>
+          <option value={168}>Last 7 days</option>
+        </select>
+      </div>
+
+      {analyticsError && <p className="error">{analyticsError}</p>}
+
+      <div className="grid-2">
+        <div className="card">
+          <h3>Uptime</h3>
+          <div className="card-sub">
+            {overallPct != null
+              ? `${overallPct}% overall · ${overallChecks} checks`
+              : 'No checks in this period yet'}
+          </div>
+          {!summary || summary.services.length === 0 ? (
+            <p className="empty-note">No services yet.</p>
+          ) : (
+            <div className="bars">
+              {summary.services.map(s => (
+                <div className="bar-row" key={s.serviceId}>
+                  <span className="bar-name">{s.name}</span>
+                  <div className="bar-track">
+                    {s.uptimePct != null && (
+                      <div
+                        className={`bar-fill ${uptimeClass(s.uptimePct)}`}
+                        style={{ width: `${Math.max(2, s.uptimePct)}%` }}
+                      />
+                    )}
+                  </div>
+                  <span className="bar-val">{s.uptimePct != null ? `${s.uptimePct}%` : 'No data'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <h3>Response time trend</h3>
+          <div className="card-sub">Average of successful checks per service</div>
+          {chartPoints.length === 0 ? (
+            <p className="empty-note">No successful checks in this period yet.</p>
+          ) : (
+            <div className="chart-box">
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={chartPoints} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                  <XAxis dataKey="t" tickFormatter={tickFmt} tick={{ fontSize: 11 }} minTickGap={28} />
+                  <YAxis tick={{ fontSize: 11 }} width={56} unit=" ms" />
+                  <Tooltip labelFormatter={labelFmt} formatter={(v) => `${v} ms`} />
+                  <Legend />
+                  {chartServices.map((s, i) => (
+                    <Line
+                      key={s.id}
+                      type="monotone"
+                      dataKey={s.id}
+                      name={s.name}
+                      stroke={LINE_COLORS[i % LINE_COLORS.length]}
+                      strokeWidth={2}
+                      dot={false}
+                      connectNulls
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           )}
         </div>
