@@ -304,3 +304,16 @@ input:focus, select:focus { outline: none; border-color: #4d7c0f; box-shadow: 0 
 .badge-sev-high { background: #fee2e2; color: #991b1b; }
 .badge-sev-medium { background: #fef3c7; color: #92400e; }
 .badge-sev-low { background: #e5e7eb; color: #4b5563; }
+
+
+.ai-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  max-width: 420px;
+}

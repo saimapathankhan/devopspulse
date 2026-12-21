@@ -16,6 +16,7 @@ router.get('/:id', incidentController.get);
 router.post('/', incidentCreateValidation, incidentController.create);
 router.put('/:id', incidentUpdateValidation, incidentController.update);
 router.post('/:id/resolve', incidentController.resolve);
+router.post('/:id/suggest', incidentController.suggest);
 router.delete('/:id', authorize('admin'), incidentController.remove);
 
 module.exports = router;

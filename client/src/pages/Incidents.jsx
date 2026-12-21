@@ -27,6 +27,9 @@ export default function Incidents() {
   const [severity, setSeverity] = useState('medium');
   const [saving, setSaving] = useState(false);
 
+  const [suggestions, setSuggestions] = useState({});
+  const [suggesting, setSuggesting] = useState(null);
+
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,6 +88,20 @@ export default function Incidents() {
     if (!window.confirm(`Delete "${i.title}"?`)) return;
     act(i, () => api(`/api/incidents/${i._id}`, { method: 'DELETE' }));
   };
+
+  // Ask the backend for an AI suggestion for one incident.
+  async function suggest(i) {
+    setSuggesting(i._id);
+    setActionError((p) => ({ ...p, [i._id]: '' }));
+    try {
+      const data = await api(`/api/incidents/${i._id}/suggest`, { method: 'POST' });
+      setSuggestions((p) => ({ ...p, [i._id]: data.suggestion }));
+    } catch (err) {
+      setActionError((p) => ({ ...p, [i._id]: err.message }));
+    } finally {
+      setSuggesting(null);
+    }
+  }
 
   function openForm() {
     setService(services[0] ? services[0]._id : '');
@@ -205,6 +222,13 @@ export default function Incidents() {
                       <td className="url">{fmt(i.openedAt)}</td>
                       <td>
                         <div className="row-actions">
+                          <button
+                            className="btn-outline btn-sm"
+                            disabled={suggesting === i._id}
+                            onClick={() => suggest(i)}
+                          >
+                            {suggesting === i._id ? 'Thinking…' : 'AI suggestion'}
+                          </button>
                           {i.status === 'open' && (
                             <button className="btn-check btn-sm" disabled={busy} onClick={() => resolve(i)}>
                               Resolve
@@ -226,6 +250,7 @@ export default function Incidents() {
                           )}
                         </div>
                         {actionError[i._id] && <div className="error">{actionError[i._id]}</div>}
+                        {suggestions[i._id] && <div className="ai-box">{suggestions[i._id]}</div>}
                       </td>
                     </tr>
                   );

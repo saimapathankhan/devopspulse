@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const Incident = require('../models/Incident');
 const Service = require('../models/Service');
 const User = require('../models/User');
+const { getSuggestion } = require('../utils/gemini');
 
 const POPULATE = [
   { path: 'service', select: 'name environment status' },
@@ -127,6 +128,27 @@ exports.remove = async (req, res, next) => {
     if (!incident) return;
     await incident.deleteOne();
     res.json({ message: 'Incident deleted' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.suggest = async (req, res, next) => {
+  try {
+    const incident = await findOr404(req.params.id, res);
+    if (!incident) return;
+
+    const service = await Service.findById(incident.service);
+    if (!service) {
+      return res.status(404).json({ message: 'Service for this incident no longer exists' });
+    }
+
+    try {
+      const suggestion = await getSuggestion({ incident, service });
+      res.json({ suggestion });
+    } catch (e) {
+      res.status(e.status || 502).json({ message: e.message });
+    }
   } catch (err) {
     next(err);
   }
