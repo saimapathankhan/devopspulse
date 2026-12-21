@@ -5,7 +5,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Services from './pages/Services';
-import ComingSoon from './pages/ComingSoon';
+import Incidents from './pages/Incidents';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -110,17 +110,9 @@ export default function App() {
           <Route element={<ProtectedRoute><Shell /></ProtectedRoute>}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/services" element={<Services />} />
-            <Route
-              path="/incidents"
-              element={
-                <ComingSoon
-                  icon="alert"
-                  title="Incidents"
-                  text="Automatic incidents when a service goes down, assignment to developers, timeline and AI suggestions."
-                  phase="Phase 4"
-                />
-              }
-            />
+            <Route path="/incidents" element={<Incidents />} />
+              
+            
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -300,3 +300,7 @@ input:focus, select:focus { outline: none; border-color: #4d7c0f; box-shadow: 0 
   .stat-grid, .stat-grid.three { grid-template-columns: 1fr; }
   .user-chip .uname { display: none; }
 }
+
+.badge-sev-high { background: #fee2e2; color: #991b1b; }
+.badge-sev-medium { background: #fef3c7; color: #92400e; }
+.badge-sev-low { background: #e5e7eb; color: #4b5563; }
