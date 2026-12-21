@@ -73,3 +73,17 @@
 (fill after tests are written)
 
 
+
+
+Phase 5 status (21-12-2026)
+- Done: server/utils/gemini.js created (needs cleanup: remove abort-controller require)
+- Not done: controller suggest(), route /:id/suggest, tests/suggest.test.js,
+  Incidents.jsx button + state, style.css .ai-box
+- Blocker: CodeZero hit OpenRouter free limit (50 req/day); resets daily
+- Lesson: if the same Allow dialog repeats, press Cancel, don't loop
+- Lesson: files may have CRLF endings; multi-line edits from CodeZero can fail
+- .env: GEMINI_API_KEY + GEMINI_MODEL (key never shown or committed)
+- Pending: rotate Atlas DB password and JWT secret
+- Commit is done by me manually, not by CodeZero
+
+
