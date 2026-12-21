@@ -2,9 +2,7 @@
 const mongoose = require('mongoose');
 const Service = require('../models/Service');
 const Incident = require('../models/Incident');
-const { syncIncident } = require('../utils/incidentSync');
-
-const CHECK_TIMEOUT_MS = 5000;
+const { checkService } = require('../utils/healthCheck');
 
 // Returns the service or sends 400/404 and returns null.
 async function findOr404(id, res) {
@@ -94,32 +92,7 @@ exports.check = async (req, res, next) => {
     const service = await findOr404(req.params.id, res);
     if (!service) return;
 
-    const started = Date.now();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
-    let status = 'down';
-
-    try {
-      const response = await fetch(service.url, { signal: controller.signal });
-      status = response.ok ? 'up' : 'down';
-    } catch (_e) {
-      status = 'down';
-    } finally {
-      clearTimeout(timer);
-    }
-
-    service.status = status;
-    service.responseTimeMs = Date.now() - started;
-    service.lastCheckedAt = new Date();
-    await service.save();
-
-    // An incident problem must never break the health check itself.
-    try {
-      await syncIncident(service, status);
-    } catch (e) {
-      console.error('Incident sync failed:', e.message);
-    }
-
+    await checkService(service);
     res.json({ service });
   } catch (err) {
     next(err);

@@ -259,7 +259,7 @@ export default function Services() {
       <div className="note-card">
         <div>
           <b>Health checks</b>
-          <span>Run “Check now” on any service. Each request times out after 5 seconds. Automatic checks are planned.</span>
+          <span>Services are checked automatically every 60 seconds. You can also run “Check now” on any service. Each request times out after 5 seconds.</span>
         </div>
         <span className="mono">5s timeout</span>
       </div>

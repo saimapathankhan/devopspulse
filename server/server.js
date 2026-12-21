@@ -11,6 +11,7 @@ const { connectDB } = require('./config/db');
 const errorHandler = require('./middleware/errorHandler').errorHandler;
 const { authenticate } = require('./middleware/auth');
 const { authorize } = require('./middleware/role');
+const { startScheduler } = require('./utils/scheduler');
 
 const app = express();
 
@@ -44,6 +45,8 @@ async function start() {
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);
+    // Automatic health checks run only when the server is started directly.
+    startScheduler();
   });
 }
 
