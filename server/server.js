@@ -1,5 +1,5 @@
 // DevOpsPulse server entry point.
-// Express with MongoDB: auth routes, role-based access, services CRUD, error handling.
+// Express with MongoDB: auth, roles, services, incidents, error handling.
 require('dotenv').config();
 
 // Use Google DNS so the Atlas (mongodb+srv) SRV lookup works on networks that block it.
@@ -32,6 +32,9 @@ app.get('/api/admin/ping', authenticate, authorize('admin'), (_req, res) => {
 
 // Services routes
 app.use('/api/services', require('./routes/services'));
+
+// Incidents routes
+app.use('/api/incidents', require('./routes/incidents'));
 
 // Centralized error handling (must stay last)
 app.use(errorHandler);

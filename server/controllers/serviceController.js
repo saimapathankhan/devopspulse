@@ -1,6 +1,8 @@
 // Services controller: CRUD and health check.
 const mongoose = require('mongoose');
 const Service = require('../models/Service');
+const Incident = require('../models/Incident');
+const { syncIncident } = require('../utils/incidentSync');
 
 const CHECK_TIMEOUT_MS = 5000;
 
@@ -78,6 +80,7 @@ exports.remove = async (req, res, next) => {
   try {
     const service = await findOr404(req.params.id, res);
     if (!service) return;
+    await Incident.deleteMany({ service: service._id });
     await service.deleteOne();
     res.json({ message: 'Service deleted' });
   } catch (err) {
@@ -85,7 +88,7 @@ exports.remove = async (req, res, next) => {
   }
 };
 
-// Pings the service URL and stores up/down + response time.
+// Pings the service URL, stores up/down + response time, and syncs incidents.
 exports.check = async (req, res, next) => {
   try {
     const service = await findOr404(req.params.id, res);
@@ -109,6 +112,13 @@ exports.check = async (req, res, next) => {
     service.responseTimeMs = Date.now() - started;
     service.lastCheckedAt = new Date();
     await service.save();
+
+    // An incident problem must never break the health check itself.
+    try {
+      await syncIncident(service, status);
+    } catch (e) {
+      console.error('Incident sync failed:', e.message);
+    }
 
     res.json({ service });
   } catch (err) {

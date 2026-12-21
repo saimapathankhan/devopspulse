@@ -1,4 +1,4 @@
-// Express-validator input validation rules for auth and service endpoints.
+// Express-validator input validation rules for auth, service and incident endpoints.
 
 const { body, validationResult } = require('express-validator');
 
@@ -48,5 +48,39 @@ exports.serviceValidation = [
     .optional()
     .isIn(['dev', 'staging', 'prod'])
     .withMessage('Environment must be dev, staging or prod'),
+  handleValidation,
+];
+
+exports.incidentCreateValidation = [
+  body('service').isMongoId().withMessage('A valid service id is required'),
+  body('title')
+    .trim()
+    .isLength({ min: 3, max: 120 })
+    .withMessage('Title must be 3-120 characters'),
+  body('severity')
+    .optional()
+    .isIn(['low', 'medium', 'high'])
+    .withMessage('Severity must be low, medium or high'),
+  body('assignedTo')
+    .optional({ nullable: true })
+    .isMongoId()
+    .withMessage('assignedTo must be a valid user id'),
+  handleValidation,
+];
+
+exports.incidentUpdateValidation = [
+  body('title')
+    .optional()
+    .trim()
+    .isLength({ min: 3, max: 120 })
+    .withMessage('Title must be 3-120 characters'),
+  body('severity')
+    .optional()
+    .isIn(['low', 'medium', 'high'])
+    .withMessage('Severity must be low, medium or high'),
+  body('assignedTo')
+    .optional({ nullable: true })
+    .isMongoId()
+    .withMessage('assignedTo must be a valid user id'),
   handleValidation,
 ];
